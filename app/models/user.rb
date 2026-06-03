@@ -100,6 +100,7 @@ class User < Principal
   has_one :preference, :dependent => :destroy, :class_name => 'UserPreference'
   has_one :atom_token, lambda {where "#{table.name}.action='feeds'"}, :class_name => 'Token'
   has_one :api_token, lambda {where "#{table.name}.action='api'"}, :class_name => 'Token'
+  has_many :personal_access_tokens, lambda {where "#{table.name}.action='pat'"}, :class_name => 'Token', :dependent => :delete_all
   has_many :email_addresses, :dependent => :delete_all
   has_many :reactions, dependent: :delete_all
   belongs_to :auth_source
@@ -439,12 +440,16 @@ class User < Principal
     atom_token.value
   end
 
-  # Return user's API key (a 40 chars long string), used to access the API
+  # Creates a new API token and returns the plaintext value (show-once).
+  # Returns nil when the token already exists — plaintext is not recoverable.
   def api_key
-    if api_token.nil?
-      create_api_token(:action => 'api')
-    end
-    api_token.value
+    return unless api_token.nil?
+
+    attrs = {:action => 'api'}
+    max_lifetime = Setting.api_token_max_lifetime.to_i
+    attrs[:expires_on] = Time.current + max_lifetime.days if max_lifetime > 0
+    create_api_token(attrs)
+    api_token.plain_value
   end
 
   # Generates a new session token and returns its value
@@ -551,7 +556,8 @@ class User < Principal
   end
 
   def self.find_by_api_key(key)
-    Token.find_active_user('api', key)
+    token = Token.find_token_for_actions(%w[api pat], key)
+    token&.user&.active? ? token.user : nil
   end
 
   # Makes find_by_mail case-insensitive

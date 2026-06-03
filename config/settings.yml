@@ -336,6 +336,27 @@ rest_api_enabled:
 jsonp_enabled:
   default: 0
   security_notifications: 1
+api_token_max_lifetime:
+  format: int
+  default: 0
+  security_notifications: 1
+api_rate_limit_enabled:
+  default: 0
+  security_notifications: 1
+api_rate_limit_per_minute:
+  format: int
+  default: 100
+  security_notifications: 1
+api_disabled_controllers:
+  serialized: true
+  default: []
+  security_notifications: 1
+api_cors_origins:
+  default: ''
+  security_notifications: 1
+api_audit_log_enabled:
+  default: 1
+  security_notifications: 1
 default_notification_option:
   default: 'only_assigned'
 emails_header:

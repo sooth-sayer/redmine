@@ -97,6 +97,8 @@ Rails.application.routes.draw do
   get 'my/api_key', :to => 'my#show_api_key', :as => 'my_api_key'
   post 'my/api_key', :to => 'my#reset_api_key'
   post 'my/atom_key', :to => 'my#reset_atom_key', :as => 'my_atom_key'
+  post 'my/personal_access_tokens', :to => 'my#create_personal_access_token', :as => 'my_personal_access_tokens'
+  delete 'my/personal_access_tokens/:id', :to => 'my#destroy_personal_access_token', :as => 'my_personal_access_token'
   match 'my/password', :controller => 'my', :action => 'password', :via => [:get, :post]
   match 'my/add_block', :controller => 'my', :action => 'add_block', :via => :post
   match 'my/remove_block', :controller => 'my', :action => 'remove_block', :via => :post
@@ -379,6 +381,7 @@ Rails.application.routes.draw do
   get 'admin/projects', :to => 'admin#projects'
   get 'admin/plugins', :to => 'admin#plugins'
   get 'admin/info', :to => 'admin#info'
+  get 'admin/api_audit_logs', :to => 'api_audit_logs#index', :as => 'api_audit_logs'
   post 'admin/test_email', :to => 'admin#test_email', :as => 'test_email'
   post 'admin/default_configuration', :to => 'admin#default_configuration'
 

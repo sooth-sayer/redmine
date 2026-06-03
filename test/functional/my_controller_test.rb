@@ -808,20 +808,27 @@ class MyControllerTest < Redmine::ControllerTest
     assert_redirected_to '/my/account'
   end
 
-  def test_show_api_key
+  def test_show_api_key_without_token
     get :show_api_key
     assert_response :success
-    assert_select 'pre', User.find(2).api_key
+    assert_select 'p', I18n.t(:label_api_key_hashed)
+  end
+
+  def test_show_api_key_with_fresh_token
+    user = User.find(2)
+    user.api_key
+    get :show_api_key
+    assert_response :success
+    assert_select 'p', I18n.t(:label_api_key_hashed)
   end
 
   def test_reset_api_key_with_existing_key
-    @previous_token_value = User.find(2).api_key # Will generate one if it's missing
+    User.find(2).api_key
     post :reset_api_key
 
-    assert_not_equal @previous_token_value, User.find(2).api_key
     assert User.find(2).api_token
+    assert_response :success
     assert_match /reset/, flash[:notice]
-    assert_redirected_to '/my/account'
   end
 
   def test_reset_api_key_without_existing_key
@@ -829,7 +836,147 @@ class MyControllerTest < Redmine::ControllerTest
     post :reset_api_key
 
     assert User.find(2).api_token
+    assert_response :success
     assert_match /reset/, flash[:notice]
+  end
+
+  def test_create_personal_access_token
+    assert_difference 'Token.where(action: "pat").count' do
+      post :create_personal_access_token, :params => {:pat_name => 'CI Token'}
+    end
+    assert_response :success
+    assert flash[:warning].present?
+  end
+
+  def test_create_personal_access_token_without_name_should_fail
+    assert_no_difference 'Token.where(action: "pat").count' do
+      post :create_personal_access_token, :params => {:pat_name => ''}
+    end
+    assert flash[:error].present?
+  end
+
+  def test_create_personal_access_token_with_scopes
+    assert_difference 'Token.where(action: "pat").count' do
+      post :create_personal_access_token, :params => {
+        :pat_name => 'Scoped Token',
+        :pat_scopes => ['view_issues', 'add_issues']
+      }
+    end
+    token = Token.where(:action => 'pat').order(:id => :desc).first
+    assert_equal 'view_issues,add_issues', token.scopes
+  end
+
+  def test_create_personal_access_token_respects_limit
+    user = User.find(2)
+    user.personal_access_tokens.delete_all
+    pat_limit = Token.actions.dig('pat', :max_instances) || 10
+    pat_limit.times { |i| Token.create!(:user => user, :action => 'pat', :name => "t#{i}") }
+
+    assert_no_difference 'Token.where(action: "pat").count' do
+      post :create_personal_access_token, :params => {:pat_name => 'overflow'}
+    end
+    assert flash[:error].present?
+  end
+
+  def test_destroy_personal_access_token
+    token = Token.create!(:user => User.find(2), :action => 'pat', :name => 'to delete')
+    assert_difference 'Token.where(action: "pat").count', -1 do
+      delete :destroy_personal_access_token, :params => {:id => token.id}
+    end
     assert_redirected_to '/my/account'
+  end
+
+  def test_destroy_personal_access_token_of_another_user_should_not_work
+    other_user = User.find(1)
+    token = Token.create!(:user => other_user, :action => 'pat', :name => 'other')
+    assert_no_difference 'Token.where(action: "pat").count' do
+      delete :destroy_personal_access_token, :params => {:id => token.id}
+    end
+  end
+
+  def test_reset_api_key_should_set_no_store_cache_header
+    post :reset_api_key
+    assert_response :success
+    assert_match /no-store/, response.headers['Cache-Control']
+  end
+
+  def test_create_personal_access_token_should_set_no_store_cache_header
+    post :create_personal_access_token, :params => {:pat_name => 'cache test'}
+    assert_response :success
+    assert_match /no-store/, response.headers['Cache-Control']
+  end
+
+  def test_show_api_key_should_set_no_store_cache_header
+    get :show_api_key
+    assert_response :success
+    assert_match /no-store/, response.headers['Cache-Control']
+  end
+
+  def test_create_personal_access_token_should_filter_scopes_by_user_permissions
+    post :create_personal_access_token, :params => {
+      :pat_name => 'filtered scopes',
+      :pat_scopes => ['view_issues', 'manage_members']
+    }
+    token = Token.where(:action => 'pat').order(:id => :desc).first
+    scope_list = token.scopes.to_s.split(',')
+    user = User.find(2)
+    user_permissions = user.roles.flat_map(&:permissions).uniq.map(&:to_s)
+    scope_list.each do |s|
+      assert_includes user_permissions, s, "Scope #{s} not in user permissions"
+    end
+  end
+
+  def test_create_personal_access_token_should_rate_limit_creation
+    user = User.find(2)
+    user.personal_access_tokens.delete_all
+
+    with_memory_cache do
+      MyController::TOKEN_CREATION_LIMIT.times do |i|
+        post :create_personal_access_token, :params => {:pat_name => "rate-test-#{i}"}
+      end
+
+      post :create_personal_access_token, :params => {:pat_name => 'over-limit'}
+      assert_redirected_to '/my/account'
+      assert_match /too.many/i, flash[:error]
+    end
+  end
+
+  def test_reset_api_key_should_rate_limit_creation
+    user = User.find(2)
+    user.personal_access_tokens.delete_all
+    user.api_token&.destroy
+
+    with_memory_cache do
+      MyController::TOKEN_CREATION_LIMIT.times do
+        post :reset_api_key
+      end
+
+      post :reset_api_key
+      assert_redirected_to '/my/account'
+      assert_match /too.many/i, flash[:error]
+    end
+  end
+
+  def test_token_creation_rate_limit_is_atomic
+    user = User.find(2)
+
+    with_memory_cache do
+      MyController::TOKEN_CREATION_LIMIT.times do |i|
+        post :create_personal_access_token, :params => {:pat_name => "atomic-#{i}"}
+      end
+
+      cache_key = "token_creation_rate:#{user.id}"
+      assert_operator Rails.cache.read(cache_key).to_i, :>=, MyController::TOKEN_CREATION_LIMIT
+    end
+  end
+
+  private
+
+  def with_memory_cache
+    original_cache = Rails.cache
+    Rails.cache = ActiveSupport::Cache::MemoryStore.new
+    yield
+  ensure
+    Rails.cache = original_cache
   end
 end

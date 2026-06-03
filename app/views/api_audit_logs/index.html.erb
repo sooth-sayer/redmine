@@ -1,0 +1,53 @@
+<h2><%= l(:label_api_audit_logs) %></h2>
+
+<%= form_tag(api_audit_logs_path, method: :get, class: 'tabular') do %>
+  <p>
+    <label><%= l(:field_user) %></label>
+    <%= text_field_tag 'user_id', params[:user_id], size: 6 %>
+    <label><%= l(:field_http_method) %></label>
+    <%= select_tag 'http_method', options_for_select([['', ''], 'GET', 'POST', 'PUT', 'PATCH', 'DELETE'], params[:http_method]) %>
+    <label><%= l(:field_path) %></label>
+    <%= text_field_tag 'path_filter', params[:path_filter], size: 20 %>
+  </p>
+  <p>
+    <label><%= l(:label_date_from) %></label>
+    <%= date_field_tag 'date_from', params[:date_from] %>
+    <label><%= l(:label_date_to) %></label>
+    <%= date_field_tag 'date_to', params[:date_to] %>
+    <%= submit_tag l(:button_apply), class: 'btn btn-small' %>
+    <%= link_to l(:button_clear), api_audit_logs_path %>
+  </p>
+<% end %>
+
+<%= link_to l(:label_export_csv), api_audit_logs_path({format: :csv}.merge(params.permit(:user_id, :http_method, :path_filter, :date_from, :date_to).to_h)), class: 'icon icon-download' %>
+
+<% if @entries.any? %>
+  <table class="list">
+    <thead>
+      <tr>
+        <th><%= l(:field_created_on) %></th>
+        <th><%= l(:field_user) %></th>
+        <th><%= l(:field_http_method) %></th>
+        <th><%= l(:field_path) %></th>
+        <th><%= l(:field_remote_ip) %></th>
+        <th><%= l(:field_response_status) %></th>
+      </tr>
+    </thead>
+    <tbody>
+      <% @entries.each do |entry| %>
+        <tr>
+          <td><%= format_time(entry.created_at) %></td>
+          <td><%= entry.user ? link_to_user(entry.user) : '-' %></td>
+          <td><%= h entry.http_method %></td>
+          <td><%= h entry.path %></td>
+          <td><%= h entry.remote_ip %></td>
+          <td><%= entry.response_status %></td>
+        </tr>
+      <% end %>
+    </tbody>
+  </table>
+
+  <span class="pagination"><%= pagination_links_full @entry_pages %></span>
+<% else %>
+  <p class="nodata"><%= l(:label_audit_no_entries) %></p>
+<% end %>

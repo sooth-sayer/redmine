@@ -93,34 +93,34 @@ class TokenTest < ActiveSupport::TestCase
 
   def test_find_active_user_should_return_user
     token = Token.create!(:user_id => 1, :action => 'api')
-    assert_equal User.find(1), Token.find_active_user('api', token.value)
+    assert_equal User.find(1), Token.find_active_user('api', token.plain_value)
   end
 
   def test_find_active_user_should_return_nil_for_locked_user
     token = Token.create!(:user_id => 1, :action => 'api')
     User.find(1).lock!
-    assert_nil Token.find_active_user('api', token.value)
+    assert_nil Token.find_active_user('api', token.plain_value)
   end
 
   def test_find_user_should_return_user
     token = Token.create!(:user_id => 1, :action => 'api')
-    assert_equal User.find(1), Token.find_user('api', token.value)
+    assert_equal User.find(1), Token.find_user('api', token.plain_value)
   end
 
   def test_find_user_should_return_locked_user
     token = Token.create!(:user_id => 1, :action => 'api')
     User.find(1).lock!
-    assert_equal User.find(1), Token.find_user('api', token.value)
+    assert_equal User.find(1), Token.find_user('api', token.plain_value)
   end
 
   def test_find_token_should_return_the_token
     token = Token.create!(:user_id => 1, :action => 'api')
-    assert_equal token, Token.find_token('api', token.value)
+    assert_equal token, Token.find_token('api', token.plain_value)
   end
 
   def test_find_token_should_return_the_token_with_validity
     token = Token.create!(:user_id => 1, :action => 'api', :created_on => 1.hour.ago)
-    assert_equal token, Token.find_token('api', token.value, 1)
+    assert_equal token, Token.find_token('api', token.plain_value, 1)
   end
 
   def test_find_token_should_return_nil_with_wrong_action
@@ -130,11 +130,43 @@ class TokenTest < ActiveSupport::TestCase
 
   def test_find_token_should_return_nil_without_user
     token = Token.create!(:user_id => 999, :action => 'api')
-    assert_nil Token.find_token('api', token.value)
+    assert_nil Token.find_token('api', token.plain_value)
   end
 
   def test_find_token_should_return_nil_with_validity_expired
     token = Token.create!(:user_id => 999, :action => 'api', :created_on => 2.days.ago)
-    assert_nil Token.find_token('api', token.value, 1)
+    assert_nil Token.find_token('api', token.plain_value, 1)
+  end
+
+  def test_find_token_for_actions_should_find_api_token
+    token = Token.create!(:user_id => 1, :action => 'api')
+    found = Token.find_token_for_actions(%w[api pat], token.plain_value)
+    assert_equal token, found
+  end
+
+  def test_find_token_for_actions_should_find_pat_token
+    token = Token.create!(:user_id => 1, :action => 'pat', :name => 'test')
+    found = Token.find_token_for_actions(%w[api pat], token.plain_value)
+    assert_equal token, found
+  end
+
+  def test_find_token_for_actions_should_return_nil_for_invalid_key
+    assert_nil Token.find_token_for_actions(%w[api pat], 'nonexistent')
+  end
+
+  def test_find_token_for_actions_should_return_nil_for_empty_key
+    assert_nil Token.find_token_for_actions(%w[api pat], '')
+  end
+
+  def test_find_token_for_actions_should_reject_expired_token
+    token = Token.create!(:user_id => 1, :action => 'api')
+    token.update_column(:expires_on, 1.hour.ago)
+    assert_nil Token.find_token_for_actions(%w[api pat], token.plain_value)
+  end
+
+  def test_find_token_for_actions_should_raise_for_non_hashed_actions
+    assert_raises(ArgumentError) do
+      Token.find_token_for_actions(%w[api feeds], 'somekey')
+    end
   end
 end

@@ -34,10 +34,10 @@ class Redmine::ApiTest::DisabledRestApiTest < Redmine::ApiTest::Base
     @user = User.generate!
     @token = Token.create!(:user => @user, :action => 'api')
 
-    get "/news.xml?key=#{@token.value}"
+    get "/news.xml?key=#{@token.plain_value}"
     assert_response :forbidden
 
-    get "/news.json?key=#{@token.value}"
+    get "/news.json?key=#{@token.plain_value}"
     assert_response :forbidden
   end
 
@@ -57,10 +57,10 @@ class Redmine::ApiTest::DisabledRestApiTest < Redmine::ApiTest::Base
     @user = User.generate!
     @token = Token.create!(:user => @user, :action => 'api')
 
-    get "/news.xml", :headers => credentials(@token.value, 'X')
+    get "/news.xml", :headers => credentials(@token.plain_value, 'X')
     assert_response :forbidden
 
-    get "/news.json", :headers => credentials(@token.value, 'X')
+    get "/news.json", :headers => credentials(@token.plain_value, 'X')
     assert_response :forbidden
   end
 end

@@ -6,5 +6,66 @@
 <p><%= setting_check_box :jsonp_enabled %></p>
 </div>
 
+<fieldset class="box">
+  <legend><%= l(:label_api_token_security) %></legend>
+
+  <div class="tabular settings">
+    <p><%= setting_select :api_token_max_lifetime,
+          [[l(:label_unlimited), 0]] +
+          [30, 60, 90, 180, 365].collect{|days|
+            [l('datetime.distance_in_words.x_days', :count => days), days.to_s]
+          } %></p>
+  </div>
+</fieldset>
+
+<fieldset class="box">
+  <legend><%= l(:label_api_rate_limiting) %></legend>
+
+  <div class="tabular settings">
+    <p><%= setting_check_box :api_rate_limit_enabled %></p>
+
+    <p><%= setting_select :api_rate_limit_per_minute,
+          [10, 30, 60, 100, 300, 600].collect{|n|
+            [l(:label_api_requests_per_minute, :count => n), n.to_s]
+          } %></p>
+    <em class="info"><%= l(:text_api_rate_limit_help) %></em>
+  </div>
+</fieldset>
+
+<fieldset class="box">
+  <legend><%= l(:label_api_audit_log) %></legend>
+
+  <div class="tabular settings">
+    <p><%= setting_check_box :api_audit_log_enabled %></p>
+    <em class="info"><%= l(:text_api_audit_log_help) %></em>
+  </div>
+</fieldset>
+
+<fieldset class="box">
+  <legend><%= l(:label_api_endpoint_control) %></legend>
+
+  <div class="tabular settings">
+    <p><%= l(:setting_api_disabled_controllers) %></p>
+    <% api_controllers = ApplicationController.descendants.select { |c| c.respond_to?(:accept_api_auth_actions) && c.accept_api_auth_actions.present? }.map { |c| c.controller_path }.sort.uniq %>
+    <% disabled = Setting.api_disabled_controllers || [] %>
+    <% api_controllers.each do |ctrl| %>
+      <label>
+        <%= check_box_tag 'settings[api_disabled_controllers][]', ctrl, disabled.include?(ctrl) %>
+        <%= ctrl %>
+      </label><br/>
+    <% end %>
+    <%= hidden_field_tag 'settings[api_disabled_controllers][]', '' %>
+  </div>
+</fieldset>
+
+<fieldset class="box">
+  <legend><%= l(:label_api_cors) %></legend>
+
+  <div class="tabular settings">
+    <p><%= setting_text_area :api_cors_origins, rows: 3, cols: 60 %></p>
+    <em class="info"><%= l(:text_api_cors_help) %></em>
+  </div>
+</fieldset>
+
 <%= submit_tag l(:button_save) %>
 <% end %>

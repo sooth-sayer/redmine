@@ -38,11 +38,77 @@
   <%= javascript_tag("$('#api-access-key').hide();") %>
   <p>
   <% if @user.api_token %>
-  <%= l(:label_api_access_key_created_on, distance_of_time_in_words(Time.now, @user.api_token.created_on)) %>
+    <%= l(:label_api_access_key_created_on, distance_of_time_in_words(Time.now, @user.api_token.created_on)) %>
+    <% if @user.api_token.expires_on.present? %>
+      <br />
+      <% if @user.api_token.expired? %>
+        <span class="icon icon-warning"><%= l(:label_api_token_expired, format_time(@user.api_token.expires_on)) %></span>
+      <% else %>
+        <%= l(:label_api_token_expires_on, format_time(@user.api_token.expires_on)) %>
+      <% end %>
+    <% end %>
+    <% if @user.api_token.scoped? %>
+      <br />
+      <%= l(:label_api_token_scopes, @user.api_token.scope_list.map { |s| l_or_humanize(s, :prefix => 'permission_') }.join(', ')) %>
+    <% end %>
   <% else %>
-  <%= l(:label_missing_api_access_key) %>
+    <%= l(:label_missing_api_access_key) %>
   <% end %>
   (<%= link_to l(:button_reset), my_api_key_path, :method => :post %>)
   </p>
 </div>
+
+<h4><%= l(:label_personal_access_tokens) %></h4>
+<% pats = @personal_access_tokens || @user.personal_access_tokens.order(created_on: :desc) %>
+<% if pats.any? %>
+  <table class="list">
+    <thead>
+      <tr>
+        <th><%= l(:field_name) %></th>
+        <th><%= l(:field_created_on) %></th>
+        <th><%= l(:label_last_used) %></th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      <% pats.each do |pat| %>
+        <tr class="<%= pat.expired? ? 'token-expired' : '' %>">
+          <td><%= h pat.name %></td>
+          <td><%= format_date(pat.created_on) %></td>
+          <td><%= pat.last_used_on ? format_time(pat.last_used_on) : '-' %></td>
+          <td>
+            <%= link_to sprite_icon('del'), my_personal_access_token_path(pat),
+                        method: :delete,
+                        data: { confirm: l(:text_are_you_sure) },
+                        class: 'icon icon-del',
+                        title: l(:button_revoke) %>
+          </td>
+        </tr>
+      <% end %>
+    </tbody>
+  </table>
+<% else %>
+  <p><em><%= l(:label_no_pats) %></em></p>
+<% end %>
+
+<%= form_tag(my_personal_access_tokens_path, method: :post) do %>
+  <p>
+    <label><%= l(:field_name) %></label>
+    <%= text_field_tag 'pat_name', nil, size: 25 %>
+  </p>
+  <p>
+    <label><%= l(:label_expires_on) %></label>
+    <%= date_field_tag 'pat_expires_on' %>
+  </p>
+  <details>
+    <summary><%= l(:label_scopes) %></summary>
+    <% Redmine::AccessControl.permissions.each do |perm| %>
+      <label>
+        <%= check_box_tag 'pat_scopes[]', perm.name, false %>
+        <%= l_or_humanize(perm.name, :prefix => 'permission_') %>
+      </label><br/>
+    <% end %>
+  </details>
+  <p><%= submit_tag l(:button_create_pat), class: 'btn btn-small' %></p>
+<% end %>
 <% end %>

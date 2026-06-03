@@ -1030,6 +1030,55 @@ en:
   label_api_access_key: API access key
   label_missing_api_access_key: Missing an API access key
   label_api_access_key_created_on: "API access key created %{value} ago"
+  label_api_token_expires_on: "Expires on %{value}"
+  label_api_token_expired: "Expired on %{value}"
+  label_api_token_scopes: "Scopes: %{value}"
+  label_api_token_security: API token security
+  label_api_rate_limiting: Rate limiting
+  label_api_requests_per_minute:
+    one: "%{count} request per minute"
+    other: "%{count} requests per minute"
+  label_unlimited: Unlimited
+  setting_api_token_max_lifetime: Maximum API token lifetime
+  setting_api_rate_limit_enabled: Enable API rate limiting
+  setting_api_rate_limit_per_minute: Requests per minute
+  notice_api_rate_limited: API rate limit exceeded. Try again later.
+  notice_api_access_key_reseted_with_expiration: "API access key was reset. Expires on %{value}."
+  notice_api_key_shown_once: "Your new API key: %{value} — copy it now, it will not be shown again."
+  label_api_key_hashed: "API key is securely hashed and cannot be displayed. Reset to generate a new key."
+  label_personal_access_tokens: Personal access tokens
+  label_pat_name: Token name
+  label_pat_created: "Created %{value} ago"
+  label_pat_last_used: "Last used %{value} ago"
+  label_pat_never_used: Never used
+  label_pat_new: New personal access token
+  label_no_pats: No personal access tokens yet.
+  label_last_used: Last used
+  label_expires_on: Expires on
+  notice_pat_created: "Personal access token '%{name}' created."
+  notice_pat_created_once: "Your new token: %{value} — copy it now, it will not be shown again."
+  notice_pat_created_with_expiration: "Token '%{name}' expires on %{value}."
+  notice_pat_revoked: "Personal access token '%{name}' was revoked."
+  error_pat_limit_reached: "Maximum number of personal access tokens (10) reached. Revoke an existing token first."
+  button_revoke: Revoke
+  button_create_pat: Create token
+  label_export_csv: Export CSV
+  label_api_audit_logs: API audit log
+  label_audit_no_entries: No audit log entries
+  field_http_method: HTTP method
+  field_remote_ip: IP address
+  field_response_status: Status
+  field_path: Endpoint
+  setting_api_disabled_controllers: Disabled API controllers
+  setting_api_cors_origins: CORS allowed origins
+  text_api_rate_limit_help: "Limit is per application process. With multiple workers, the effective limit is multiplied by the number of workers."
+  label_api_audit_log: Audit logging
+  setting_api_audit_log_enabled: Log API requests
+  text_api_audit_log_help: "Records each authenticated API request. Use rake redmine:audit_logs:cleanup[DAYS] to purge old entries."
+  label_api_endpoint_control: Endpoint control
+  label_api_cors: CORS configuration
+  notice_api_endpoint_disabled: This API endpoint is disabled by the administrator.
+  text_api_cors_help: "One origin per line (e.g. https://example.com). Use * to allow all origins."
   label_profile: Profile
   label_subtask: Subtask
   label_subtask_plural: Subtasks

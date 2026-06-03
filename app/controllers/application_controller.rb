@@ -61,8 +61,9 @@ class ApplicationController < ActionController::Base
     end
   end
 
-  before_action :session_expiration, :user_setup, :check_if_login_required, :set_localization, :check_password_change, :check_twofa_activation
+  before_action :session_expiration, :user_setup, :check_if_login_required, :set_localization, :check_api_endpoint_enabled, :check_password_change, :check_twofa_activation
   after_action :record_project_usage
+  after_action :log_api_request
 
   rescue_from ::Unauthorized, :with => :deny_access
   rescue_from ::ActionView::MissingTemplate, :with => :missing_template
@@ -129,8 +130,8 @@ class ApplicationController < ActionController::Base
     end
     if user.nil? && Setting.rest_api_enabled? && accept_api_auth?
       if (key = api_key_from_request)
-        # Use API key
-        user = User.find_by_api_key(key)
+        @api_auth_attempted = true
+        user = authenticate_with_api_token(key)
       elsif access_token = Doorkeeper.authenticate(request)
         # Oauth
         if access_token.accessible?
@@ -140,7 +141,7 @@ class ApplicationController < ActionController::Base
           doorkeeper_render_error
         end
       elsif /\ABasic /i.match?(request.authorization.to_s)
-        # HTTP Basic, either username/password or API key/random
+        @api_auth_attempted = true
         authenticate_with_http_basic do |username, password|
           user = User.try_to_login(username, password)
           # Don't allow using username/password when two-factor auth is active
@@ -149,7 +150,9 @@ class ApplicationController < ActionController::Base
             return
           end
 
-          user ||= User.find_by_api_key(username)
+          unless user
+            user = authenticate_with_api_token(username)
+          end
         end
         if user && user.must_change_password?
           render_error :message => 'You must change your password', :status => 403
@@ -472,6 +475,62 @@ class ApplicationController < ActionController::Base
       render_404
       false
     end
+  end
+
+  def authenticate_with_api_token(key)
+    token = Token.find_token_for_actions(%w[api pat], key)
+    unless token && token.user&.active?
+      reason = token.nil? ? :not_found : (token.user.nil? ? :no_user : :inactive_user)
+      ActiveSupport::Notifications.instrument('api_auth.failed.redmine', ip: request.remote_ip, reason: reason)
+      return
+    end
+
+    token.update_column(:last_used_on, Time.current) if token.last_used_on.nil? || token.last_used_on < 1.minute.ago
+    @current_api_token = token
+    user = token.user
+    user.oauth_scope = token.scope_list if token.scoped?
+    ActiveSupport::Notifications.instrument('api_auth.success.redmine', user_id: user.id, token_action: token.action)
+    user
+  end
+
+  def check_api_endpoint_enabled
+    return unless api_request?
+
+    disabled = Setting.api_disabled_controllers
+    return unless disabled.is_a?(Array) && disabled.include?(params[:controller])
+
+    render_error(message: l(:notice_api_endpoint_disabled), status: 403)
+    false
+  end
+
+  # Synchronous write — adds ~1ms DB latency per authenticated API request.
+  # Acceptable for most deployments; for high-throughput instances, consider
+  # moving to ActiveJob (perform_later) with a dedicated queue.
+  def log_api_request
+    return unless api_request?
+    return unless Setting.api_audit_log_enabled.to_i > 0
+    return unless User.current.logged? || api_auth_attempted?
+
+    # Uses request.remote_ip (respects trusted proxies) for accurate client
+    # identification. Rate limiter uses REMOTE_ADDR intentionally to prevent
+    # X-Forwarded-For spoofing — the difference is by design.
+    ApiAuditLog.create!(
+      user_id: User.current.logged? ? User.current.id : nil,
+      token_id: @current_api_token&.id,
+      path: request.path,
+      http_method: request.method,
+      remote_ip: request.remote_ip,
+      response_status: response.status
+    )
+  rescue ActiveRecord::ActiveRecordError => e
+    logger.error("API audit log failure: #{e.class} — #{e.message}\n#{e.backtrace&.first}") if logger
+    ActiveSupport::Notifications.instrument('api_audit_log.error.redmine', error: e.class.name, message: e.message) if defined?(ActiveSupport::Notifications)
+  end
+
+  def api_auth_attempted?
+    @api_auth_attempted ||
+      api_key_from_request.present? ||
+      /\ABasic /i.match?(request.authorization.to_s)
   end
 
   def record_project_usage
