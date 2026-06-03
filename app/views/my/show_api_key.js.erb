@@ -1,7 +1,13 @@
-$('#api-access-key').html('<%= escape_javascript @user.api_key %>').toggle();
+<% if @user.api_token&.plain_value %>
+$('#api-access-key').html('<%= escape_javascript @user.api_token.plain_value %>').toggle();
+<% else %>
+$('#api-access-key').html('<%= escape_javascript l(:label_api_key_hashed) %>').toggle();
+<% end %>
 
 if ($('#api-access-key').is(':visible')) {
+  <% if @user.api_token&.plain_value %>
   $('.api-key-actions .copy-api-key-link').show();
+  <% end %>
 } else {
   $('.api-key-actions .copy-api-key-link').hide();
 }

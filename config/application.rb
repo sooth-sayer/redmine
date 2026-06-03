@@ -78,6 +78,14 @@ module RedmineApp
     # Sets the Content-Length header on responses with fixed-length bodies
     config.middleware.insert_before Rack::Sendfile, Rack::ContentLength
 
+    # API CORS middleware (outermost — ensures CORS headers on all responses including 429)
+    require_relative '../lib/redmine/middleware/api_cors'
+    config.middleware.use Redmine::Middleware::ApiCors
+
+    # API rate limiting middleware (inside CORS so 429 responses get CORS headers)
+    require_relative '../lib/redmine/middleware/api_rate_limiter'
+    config.middleware.use Redmine::Middleware::ApiRateLimiter
+
     # Verify validity of user sessions
     config.redmine_verify_sessions = true
 

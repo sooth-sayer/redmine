@@ -857,8 +857,9 @@ class UserTest < ActiveSupport::TestCase
   def test_api_key_should_not_be_generated_twice
     assert_difference 'Token.count', 1 do
       key1 = @jsmith.api_key
+      assert_not_nil key1
       key2 = @jsmith.api_key
-      assert_equal key1, key2
+      assert_nil key2, "api_key should return nil for existing token (show-once)"
     end
   end
 
@@ -869,16 +870,17 @@ class UserTest < ActiveSupport::TestCase
     key = user.api_key
     assert_equal 40, key.length
     user.reload
-    assert_equal key, user.api_key
+    assert_not_nil user.api_token
+    assert_nil user.api_key
   end
 
-  test "#api_key should return the existing api token value" do
+  test "#api_key should return nil for existing token (show-once)" do
     user = User.generate!
     token = Token.create!(:action => 'api')
     user.api_token = token
     assert user.save
 
-    assert_equal token.value, user.api_key
+    assert_nil user.api_key, "api_key should not expose plaintext for existing token"
   end
 
   test "#find_by_api_key should return nil if no matching key is found" do
@@ -892,7 +894,7 @@ class UserTest < ActiveSupport::TestCase
     user.api_token = token
     user.save
 
-    assert_nil User.find_by_api_key(token.value)
+    assert_nil User.find_by_api_key(token.plain_value)
   end
 
   test "#find_by_api_key should return the user if the key is found for an active user" do
@@ -901,7 +903,7 @@ class UserTest < ActiveSupport::TestCase
     user.api_token = token
     user.save
 
-    assert_equal user, User.find_by_api_key(token.value)
+    assert_equal user, User.find_by_api_key(token.plain_value)
   end
 
   def test_default_admin_account_changed_should_return_false_if_account_was_not_changed
